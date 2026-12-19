@@ -323,13 +323,31 @@ install_ucm_tree() {
 # conf/quirks/<product_name>/ holds UCM and WirePlumber files that are not
 # safe to apply to every board that shares a card profile. product_name is
 # lowercased, so Screebo matches conf/quirks/screebo/.
+# Volteer boards other than Eldrid use the PDM0 mic pair. Eldrid uses PDM1,
+# so it keeps the shared profile. A board directory still wins when present.
+quirk_dir_for_board() {
+  local board family dir
+
+  board="$1"
+  dir="conf/quirks/$board"
+  if [ -d "$dir" ]; then
+    echo "$dir"
+    return 0
+  fi
+
+  family="$(cat /sys/class/dmi/id/product_family 2>/dev/null | tr '[:upper:]' '[:lower:]')"
+  if [ "$family" = "google_volteer" ] && [ "$board" != "eldrid" ] && [ -d conf/quirks/volteer-pdm0 ]; then
+    echo "conf/quirks/volteer-pdm0"
+  fi
+}
+
 install_board_quirks() {
   local board dir
 
   board="$(cat /sys/class/dmi/id/product_name 2>/dev/null | tr '[:upper:]' '[:lower:]')"
   [ -n "$board" ] || return 0
-  dir="conf/quirks/$board"
-  [ -d "$dir" ] || return 0
+  dir="$(quirk_dir_for_board "$board")"
+  [ -n "$dir" ] && [ -d "$dir" ] || return 0
 
   echo_status "Installing audio quirks for $board"
   install_ucm_tree "$dir/ucm"
